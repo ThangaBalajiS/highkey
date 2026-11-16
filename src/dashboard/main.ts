@@ -3,6 +3,7 @@ import { User } from '../types';
 import { BACKEND_URL } from '../shared/config';
 import { escapeHtml } from '../shared/html';
 import { getShortcuts, saveShortcuts } from '../shared/storage';
+import { isUnnamed } from '../shared/labels';
 
 async function getExtensionId(): Promise<string> {
   const data = await chrome.storage.local.get('extensionId');
@@ -56,6 +57,7 @@ const submitDomainDisplay = document.getElementById('submit-domain-display') as 
 const submitShortcutsList = document.getElementById('submit-shortcuts-list') as HTMLElement;
 const submitModalCancel = document.getElementById('submit-modal-cancel') as HTMLButtonElement;
 const submitModalShareBtn = document.getElementById('submit-modal-share-btn') as HTMLButtonElement;
+const submitUnnamedWarning = document.getElementById('submit-unnamed-warning') as HTMLElement;
 
 let currentUser: User | null = null;
 let currentToken: string | null = null;
@@ -690,6 +692,11 @@ async function deleteShortcut(domain: string, id: string) {
 }
 
 async function publishShortcut(domain: string, shortcut: any) {
+  if (isUnnamed(shortcut.label)) {
+    alert('This shortcut is unnamed. Please name it with Edit before publishing it to the community.');
+    return;
+  }
+
   if (!currentUser || !currentToken) {
     alert('Please sign in to publish shortcuts to the community.');
     return;
@@ -826,6 +833,7 @@ function openSubmitModal(domain: string, shortcuts: any[]) {
   submitShortcuts = shortcuts;
   submitDomainDisplay.textContent = domain;
   submitModal.style.display = 'flex';
+  submitUnnamedWarning.hidden = true;
 
   if (!currentUser) {
     submitStepLogin.style.display = 'block';
@@ -878,15 +886,25 @@ function openSubmitModal(domain: string, shortcuts: any[]) {
       label.style.justifyContent = 'space-between';
       label.style.alignItems = 'center';
 
+      const nameCell = document.createElement('span');
       const shortcutName = document.createElement('span');
+      shortcutName.className = 'submit-shortcut-name';
       shortcutName.textContent = sc.label || 'Unnamed Shortcut';
       shortcutName.style.fontWeight = '550';
+      nameCell.appendChild(shortcutName);
+
+      if (isUnnamed(sc.label)) {
+        const needsName = document.createElement('span');
+        needsName.className = 'needs-name';
+        needsName.textContent = 'Needs a name';
+        nameCell.appendChild(needsName);
+      }
 
       const shortcutBadge = document.createElement('span');
       shortcutBadge.className = 'shortcut-badge';
       shortcutBadge.textContent = formatShortcut(sc.shortcut);
 
-      label.appendChild(shortcutName);
+      label.appendChild(nameCell);
       label.appendChild(shortcutBadge);
       row.appendChild(checkbox);
       row.appendChild(label);
@@ -907,6 +925,15 @@ submitModalShareBtn.onclick = async () => {
     const cb = checkboxes[i] as HTMLInputElement;
     const index = parseInt(cb.dataset.index || '0');
     selectedShortcuts.push(submitShortcuts[index]);
+  }
+
+  // Community packs are browsed by name, so every published shortcut needs a real one
+  const unnamedCount = selectedShortcuts.filter(sc => isUnnamed(sc.label)).length;
+  if (unnamedCount > 0) {
+    submitUnnamedWarning.textContent = `${unnamedCount} selected shortcut${unnamedCount === 1 ? ' is' : 's are'} unnamed. ` +
+      'Please name all shortcuts before publishing to the community: rename them with Edit in your shortcut list, or untick them here.';
+    submitUnnamedWarning.hidden = false;
+    return;
   }
 
   const packNameInput = document.getElementById('submit-pack-name') as HTMLInputElement;
@@ -940,6 +967,11 @@ submitModalShareBtn.onclick = async () => {
     alert('Failed to publish. Please try again.');
   }
 };
+
+// Unticking the unnamed shortcuts resolves the warning, so don't leave it up
+submitShortcutsList.addEventListener('change', () => {
+  submitUnnamedWarning.hidden = true;
+});
 
 submitModalCancel.onclick = () => {
   submitModal.style.display = 'none';

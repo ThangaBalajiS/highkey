@@ -245,6 +245,28 @@
         @media (prefers-reduced-motion: reduce) {
             .spinner { animation-duration: 2s; }
         }
+
+        .needs-name {
+            margin-left: 8px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            font-size: 10px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .submit-warning {
+            margin: -8px 0 16px;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            font-size: 12px;
+            line-height: 1.5;
+            text-align: left;
+        }
     </style>
 </head>
 <body>
@@ -430,6 +452,7 @@
                 <div id="submit-shortcuts-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; padding: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 20px;">
                     <!-- Checkboxes populated by JS -->
                 </div>
+                <p id="submit-unnamed-warning" class="submit-warning" role="alert" hidden></p>
             </div>
 
             <div class="modal-footer">

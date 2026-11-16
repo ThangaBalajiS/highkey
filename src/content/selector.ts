@@ -1,5 +1,6 @@
 import type { Keybinding, Shortcut } from '../types';
 import { getShortcuts, saveShortcuts } from '../shared/storage';
+import { UNNAMED_LABEL } from '../shared/labels';
 import { broadcastToTab, getFrameOrigin, getSiteDomain } from './frame';
 
 export class VisualSelector {
@@ -402,8 +403,8 @@ export class VisualSelector {
     // A prefix still matches, and whole-page text shouldn't end up in published packs
     const innerText = (this.lastElement?.innerText?.trim() || '').slice(0, 200);
     const label = innerText.slice(0, 50) || 
-                  this.lastElement?.getAttribute('aria-label') || 
-                  'Unnamed Shortcut';
+                  this.lastElement?.getAttribute('aria-label') ||
+                  UNNAMED_LABEL;
 
     const shortcuts = await getShortcuts();
 
