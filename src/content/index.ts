@@ -18,7 +18,8 @@ function checkCommunityShortcuts() {
       console.warn('Highkey: Could not fetch community shortcuts', chrome.runtime.lastError);
       return;
     }
-    if (response && response.count > 0) {
+    // The background spaces these out per site, so they don't appear on every visit
+    if (response?.notify && response.count > 0) {
       showCommunityNotification(response.count);
     }
   });

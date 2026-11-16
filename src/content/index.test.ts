@@ -24,11 +24,13 @@ vi.mock('./engine', () => ({
 
 type Listener = (request: object, sender: object, sendResponse: (response: unknown) => void) => void;
 
-async function loadContentScript(isTop: boolean) {
+async function loadContentScript(isTop: boolean, communityCheck?: { count: number; notify: boolean }) {
   vi.resetModules();
   mocks.isTop = isTop;
   let listener: Listener | undefined;
-  const sendMessage = vi.fn();
+  const sendMessage = vi.fn((_request: object, callback?: (response: unknown) => void) => {
+    if (communityCheck) callback?.(communityCheck);
+  });
   vi.stubGlobal('chrome', {
     runtime: { sendMessage, onMessage: { addListener: (fn: Listener) => { listener = fn; } } }
   });
@@ -51,6 +53,16 @@ describe('content script', () => {
   it('checks for community packs from the top frame', async () => {
     const { sendMessage } = await loadContentScript(true);
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ action: 'check-shortcuts' }), expect.any(Function));
+  });
+
+  it('shows the community toast when the background says it is time', async () => {
+    await loadContentScript(true, { count: 3, notify: true });
+    expect(document.body.textContent).toContain('community');
+  });
+
+  it('stays quiet on sites with packs when the toast was shown recently', async () => {
+    await loadContentScript(true, { count: 3, notify: false });
+    expect(document.body.textContent).not.toContain('community');
   });
 
   it('leaves that check out of iframes, so a page only asks once', async () => {

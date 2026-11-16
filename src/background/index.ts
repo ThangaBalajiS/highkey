@@ -1,4 +1,5 @@
 import { BACKEND_URL } from '../shared/config';
+import { recordToast, shouldShowToast, type ToastHistory } from './toast-schedule';
 
 const COMMUNITY_DOMAINS_MAX_AGE = 6 * 60 * 60 * 1000;
 
@@ -26,6 +27,24 @@ async function getCommunityDomains(): Promise<Record<string, number>> {
   return counts;
 }
 
+// One decision at a time, so tabs of a site opening together (a restored session)
+// can't all read the same history and all show the toast
+let toastDecisions: Promise<unknown> = Promise.resolve();
+
+function claimToast(domain: string): Promise<boolean> {
+  const decision = toastDecisions.then(async () => {
+    const data = await chrome.storage.local.get('communityToasts');
+    const toasts = (data.communityToasts || {}) as Record<string, ToastHistory>;
+    const now = Date.now();
+    if (!shouldShowToast(toasts[domain], now)) return false;
+
+    await chrome.storage.local.set({ communityToasts: { ...toasts, [domain]: recordToast(toasts[domain], now) } });
+    return true;
+  });
+  toastDecisions = decision.catch(() => {});
+  return decision;
+}
+
 chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'activate-binder') {
     const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -50,8 +69,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   } else if (request.action === 'open-dashboard') {
     chrome.runtime.openOptionsPage();
   } else if (request.action === 'check-shortcuts') {
-    getCommunityDomains().then((counts) => {
-      sendResponse({ count: Number(counts[request.domain]) || 0 });
+    getCommunityDomains().then(async (counts) => {
+      const count = Number(counts[request.domain]) || 0;
+      const notify = count > 0 && await claimToast(request.domain).catch(() => false);
+      sendResponse({ count, notify });
     });
     return true; // Keep the message channel open for asynchronous sendResponse
   }
